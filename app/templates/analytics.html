@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Analytics — Master Workspace{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block topbar_actions %}
+<select id="period-select" onchange="reload()" style="min-width:140px">
+  <option value="7">Last 7 days</option>
+  <option value="30" selected>Last 30 days</option>
+  <option value="90">Last 90 days</option>
+</select>
+<button class="primary" onclick="reload()">🔄 Refresh</button>
+{% endblock %}
+{% block content %}
+
+<!-- KPI cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Sessions</div>
+    <div class="stat-value primary" id="kpi-sessions">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Messages</div>
+    <div class="stat-value" id="kpi-messages">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Records</div>
+    <div class="stat-value green" id="kpi-records">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Escalations</div>
+    <div class="stat-value red" id="kpi-escalations">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Escalation Rate</div>
+    <div class="stat-value yellow" id="kpi-rate">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg Msgs / Session</div>
+    <div class="stat-value" id="kpi-avg">—</div>
+  </div>
+</div>
+
+<!-- Chart 1: Daily activity -->
+<div class="card">
+  <div class="card-title">Daily Activity</div>
+  <div id="chart-daily" class="chart-wrap"></div>
+  <div class="legend">
+    <span><i style="background:#4f46e5"></i> Sessions</span>
+    <span><i style="background:#16a34a"></i> Records</span>
+    <span><i style="background:#dc2626"></i> Escalations</span>
+  </div>
+</div>
+
+<!-- Chart 2: Agent performance -->
+<div class="card">
+  <div class="card-title">Agent Performance</div>
+  <div id="agent-table"><div class="empty">Loading…</div></div>
+</div>
+
+<!-- Chart 3: Escalation reasons (horizontal bars) -->
+<div class="card">
+  <div class="card-title">Top Escalation Reasons</div>
+  <div id="chart-escalations" class="chart-wrap"></div>
+</div>
+
+<!-- Recent activity -->
+<div class="card">
+  <div class="card-title">Recent Activity</div>
+  <div id="activity-feed"><div class="empty">Loading…</div></div>
+</div>
+
+{% endblock %}
+{% block scripts %}<script src="/static/js/analytics.js"></script>{% endblock %}
