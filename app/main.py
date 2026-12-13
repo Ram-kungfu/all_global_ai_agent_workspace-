@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import get_settings
 from app.database import init_db
 from app.routers import (
-    agents, chat, dashboard, documents, knowledge, records, voice, webhooks,
+    agents, analytics, chat, dashboard, documents, knowledge, records, voice, webhooks,
 )
 
 logging.basicConfig(
@@ -30,11 +30,9 @@ async def lifespan(app: FastAPI):
     if not s.llm_api_key:
         log.warning("LLM_API_KEY is not set – running in offline/demo mode.")
     if s.webhook_enabled:
-        log.info(
-            "Webhooks: slack=%s email=%s whatsapp=%s",
-            s.slack_ready(), s.email_ready(), s.whatsapp_ready(),
-        )
-    log.info("Document upload max: %d MB, chunk=%d overlap=%d",
+        log.info("Webhooks: slack=%s email=%s whatsapp=%s",
+                 s.slack_ready(), s.email_ready(), s.whatsapp_ready())
+    log.info("Documents: max=%dMB chunk=%d overlap=%d",
              s.upload_max_mb, s.chunk_size, s.chunk_overlap)
     yield
     log.info("Shutting down.")
@@ -42,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="All-in-One Multi-Agent Workspace",
-    version="1.4.0",
+    version="1.5.0",
     lifespan=lifespan,
 )
 
@@ -52,8 +50,9 @@ app.include_router(agents.router)
 app.include_router(chat.router)
 app.include_router(records.router)
 app.include_router(knowledge.router)
-app.include_router(documents.router)   # NEW
+app.include_router(documents.router)
 app.include_router(webhooks.router)
+app.include_router(analytics.router)   # NEW
 app.include_router(voice.router)
 app.include_router(dashboard.router)
 
@@ -83,5 +82,6 @@ def health():
             "chunk_size": s.chunk_size,
             "chunk_overlap": s.chunk_overlap,
         },
-        "version": "1.4.0",
+        "analytics_ready": True,
+        "version": "1.5.0",
     }
