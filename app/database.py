@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS agents (
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     agent_id TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'chat',
+    external_id TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
 );
@@ -92,12 +94,21 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS whatsapp_sessions (
+    phone TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    last_message_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_records_agent ON records(agent_id);
 CREATE INDEX IF NOT EXISTS idx_knowledge_agent ON knowledge(agent_id);
 CREATE INDEX IF NOT EXISTS idx_knowledge_doc ON knowledge(doc_id);
 CREATE INDEX IF NOT EXISTS idx_documents_agent ON documents(agent_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_logs_created ON webhook_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_channel ON sessions(channel);
 """
 
 
@@ -135,6 +146,15 @@ def _migrate(conn: sqlite3.Connection) -> None:
         if col not in cols:
             conn.execute(ddl)
             log.info("Migrated: knowledge.%s added", col)
+
+    cols = _column_names(conn, "sessions")
+    for col, ddl in [
+        ("channel", "ALTER TABLE sessions ADD COLUMN channel TEXT NOT NULL DEFAULT 'chat'"),
+        ("external_id", "ALTER TABLE sessions ADD COLUMN external_id TEXT NOT NULL DEFAULT ''"),
+    ]:
+        if col not in cols:
+            conn.execute(ddl)
+            log.info("Migrated: sessions.%s added", col)
 
 
 def init_db() -> None:
