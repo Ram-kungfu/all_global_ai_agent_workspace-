@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{% block title %}Master Workspace{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo">🧠</span>
+      <div>
+        <div class="brand-title">Master Workspace</div>
+        <div class="brand-sub">v1.3</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/" class="nav-item {% if active == 'dashboard' %}active{% endif %}">
+        <span>📊</span> Dashboard
+      </a>
+      <a href="/dashboard/agents" class="nav-item {% if active == 'agents' %}active{% endif %}">
+        <span>🤖</span> Agents
+      </a>
+      <a href="/dashboard/records" class="nav-item {% if active == 'records' %}active{% endif %}">
+        <span>📋</span> Records
+      </a>
+      <a href="/dashboard/chats" class="nav-item {% if active == 'chats' %}active{% endif %}">
+        <span>💬</span> Chats
+      </a>
+      <a href="/dashboard/webhooks" class="nav-item {% if active == 'webhooks' %}active{% endif %}">
+        <span>🔔</span> Webhooks
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="/docs" target="_blank">API Docs →</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+      <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </header>
+    <div id="toast" class="toast hidden"></div>
+    <section class="content">{% block content %}{% endblock %}</section>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
