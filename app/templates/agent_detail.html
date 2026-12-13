@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Agent — Master Workspace{% endblock %}
+{% block page_title %}<span id="agent-title">Agent</span>{% endblock %}
+{% block topbar_actions %}
+<a class="btn" href="/dashboard/agents">← Back</a>
+<button class="danger" onclick="deleteThis()">Delete</button>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">Agent Config</div>
+  <div id="agent-info"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">Knowledge Base</div>
+  <form id="knowledge-form" style="margin-bottom:16px">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Title</label>
+        <input name="title" placeholder="Doctor Timings"/>
+      </div>
+      <div class="form-group">
+        <label>Tags (comma-separated)</label>
+        <input name="tags" placeholder="timing, fees"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Content</label>
+      <textarea name="content" required placeholder="Dr. Sharma: Mon-Fri 10am-2pm. Consultation: ₹500."></textarea>
+    </div>
+    <button type="submit" class="primary">➕ Add Knowledge</button>
+  </form>
+  <div id="knowledge-list"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">Test Chat</div>
+  <div class="chat-transcript" id="chat-transcript">
+    <div class="empty">Start a conversation…</div>
+  </div>
+  <form id="chat-form" style="margin-top:12px;display:flex;gap:8px">
+    <input name="message" required placeholder="Type a message…" style="flex:1"/>
+    <button type="submit" class="primary">Send</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.AGENT_ID = "{{ agent_id }}";</script>
+<script src="/static/js/agent_detail.js"></script>
+{% endblock %}
