@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Agents — Master Workspace{% endblock %}
+{% block page_title %}Agents{% endblock %}
+{% block topbar_actions %}
+<button class="primary" onclick="openCreateModal()">➕ New Agent</button>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div id="agents-list"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-title">
+      <span>Create New Agent</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <form id="agent-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Agent ID (unique slug)</label>
+          <input name="id" required pattern="[a-z0-9_-]{2,64}" placeholder="clinic_reception"/>
+          <div class="help">Lowercase, a-z 0-9 - _</div>
+        </div>
+        <div class="form-group">
+          <label>Name</label>
+          <input name="name" required placeholder="Clinic Reception"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Purpose</label>
+        <input name="purpose" placeholder="Appointments"/>
+      </div>
+      <div class="form-group">
+        <label>System Prompt</label>
+        <textarea name="system_prompt" required placeholder="You are a polite clinic receptionist. Collect name, phone, address, and reason."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Languages (comma-separated)</label>
+          <input name="languages" value="Hindi, English"/>
+        </div>
+        <div class="form-group">
+          <label>Use RAG</label>
+          <select name="use_rag">
+            <option value="true" selected>Yes</option>
+            <option value="false">No</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Rules (one per line)</label>
+        <textarea name="rules" placeholder="Never diagnose medicine&#10;Never quote prices"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Escalation Keywords (comma-separated)</label>
+        <input name="escalation_keywords" placeholder="manager, complaint, शिकायत"/>
+      </div>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="primary">Create Agent</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/agents.js"></script>{% endblock %}
