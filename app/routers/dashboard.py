@@ -1,4 +1,4 @@
-"""HTML dashboard page routes (Jinja2)."""
+"""HTML dashboard page routes."""
 import logging
 from pathlib import Path
 
@@ -54,3 +54,8 @@ def page_chat_detail(request: Request, session_id: str):
 @router.get("/dashboard/webhooks", response_class=HTMLResponse)
 def page_webhooks(request: Request):
     return templates.TemplateResponse("webhooks.html", _ctx(request, "webhooks"))
+
+
+@router.get("/dashboard/documents", response_class=HTMLResponse)
+def page_documents(request: Request):
+    return templates.TemplateResponse("documents.html", _ctx(request, "documents"))
