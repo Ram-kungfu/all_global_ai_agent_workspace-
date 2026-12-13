@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Records — Master Workspace{% endblock %}
+{% block page_title %}Records / Leads{% endblock %}
+{% block topbar_actions %}
+<select id="agent-filter" onchange="loadRecords()" style="min-width:180px">
+  <option value="">All agents</option>
+</select>
+<button class="primary" onclick="loadRecords()">🔄 Refresh</button>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div id="records-list"><div class="empty">Loading…</div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/records.js"></script>{% endblock %}
