@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import init_db
-from app.routers import agents, chat, dashboard, knowledge, records, voice, webhooks
+from app.routers import (
+    agents, chat, dashboard, documents, knowledge, records, voice, webhooks,
+)
 
 logging.basicConfig(
     level=get_settings().log_level.upper(),
@@ -32,28 +34,27 @@ async def lifespan(app: FastAPI):
             "Webhooks: slack=%s email=%s whatsapp=%s",
             s.slack_ready(), s.email_ready(), s.whatsapp_ready(),
         )
+    log.info("Document upload max: %d MB, chunk=%d overlap=%d",
+             s.upload_max_mb, s.chunk_size, s.chunk_overlap)
     yield
     log.info("Shutting down.")
 
 
 app = FastAPI(
     title="All-in-One Multi-Agent Workspace",
-    version="1.3.0",
+    version="1.4.0",
     lifespan=lifespan,
 )
 
-# Static files (CSS, JS)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
-# API routers
 app.include_router(agents.router)
 app.include_router(chat.router)
 app.include_router(records.router)
 app.include_router(knowledge.router)
+app.include_router(documents.router)   # NEW
 app.include_router(webhooks.router)
 app.include_router(voice.router)
-
-# Dashboard (HTML) router — MUST BE LAST (has catch-all "/")
 app.include_router(dashboard.router)
 
 
@@ -77,5 +78,10 @@ def health():
             "email": s.email_ready(),
             "whatsapp": s.whatsapp_ready(),
         },
-        "version": "1.3.0",
+        "documents": {
+            "upload_max_mb": s.upload_max_mb,
+            "chunk_size": s.chunk_size,
+            "chunk_overlap": s.chunk_overlap,
+        },
+        "version": "1.4.0",
     }
