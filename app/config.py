@@ -42,20 +42,23 @@ class Settings(BaseSettings):
 
     # Webhook alerts
     webhook_enabled: bool = Field(default=True, alias="WEBHOOK_ENABLED")
-
     slack_webhook_url: str = Field(default="", alias="SLACK_WEBHOOK_URL")
-
     smtp_host: str = Field(default="smtp.gmail.com", alias="SMTP_HOST")
     smtp_port: int = Field(default=587, alias="SMTP_PORT")
     smtp_user: str = Field(default="", alias="SMTP_USER")
     smtp_password: str = Field(default="", alias="SMTP_PASSWORD")
     smtp_from_email: str = Field(default="", alias="SMTP_FROM_EMAIL")
     smtp_to_email: str = Field(default="", alias="SMTP_TO_EMAIL")
-
     twilio_account_sid: str = Field(default="", alias="TWILIO_ACCOUNT_SID")
     twilio_auth_token: str = Field(default="", alias="TWILIO_AUTH_TOKEN")
     twilio_whatsapp_from: str = Field(default="", alias="TWILIO_WHATSAPP_FROM")
     twilio_whatsapp_to: str = Field(default="", alias="TWILIO_WHATSAPP_TO")
+
+    # Document upload (Phase 3)
+    upload_max_mb: int = Field(default=20, alias="UPLOAD_MAX_MB")
+    chunk_size: int = Field(default=800, alias="CHUNK_SIZE")
+    chunk_overlap: int = Field(default=120, alias="CHUNK_OVERLAP")
+    chunk_min_size: int = Field(default=80, alias="CHUNK_MIN_SIZE")
 
     def resolved_db_path(self) -> Path:
         p = Path(self.database_path)
@@ -70,19 +73,14 @@ class Settings(BaseSettings):
 
     def email_ready(self) -> bool:
         return bool(
-            self.webhook_enabled
-            and self.smtp_user
-            and self.smtp_password
-            and self.smtp_from_email
-            and self.smtp_to_email
+            self.webhook_enabled and self.smtp_user and self.smtp_password
+            and self.smtp_from_email and self.smtp_to_email
         )
 
     def whatsapp_ready(self) -> bool:
         return bool(
-            self.webhook_enabled
-            and self.twilio_account_sid
-            and self.twilio_auth_token
-            and self.twilio_whatsapp_from
+            self.webhook_enabled and self.twilio_account_sid
+            and self.twilio_auth_token and self.twilio_whatsapp_from
             and self.twilio_whatsapp_to
         )
 
