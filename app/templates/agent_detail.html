@@ -6,13 +6,26 @@
 <button class="danger" onclick="deleteThis()">Delete</button>
 {% endblock %}
 {% block content %}
+
 <div class="card">
   <div class="card-title">Agent Config</div>
   <div id="agent-info"><div class="empty">Loading…</div></div>
 </div>
 
 <div class="card">
-  <div class="card-title">Knowledge Base</div>
+  <div class="card-title">📄 Upload Documents (PDF / DOCX / TXT)</div>
+  <form id="doc-upload-form">
+    <div class="form-group">
+      <input type="file" name="file" accept=".pdf,.docx,.txt,.md" required/>
+    </div>
+    <button type="submit" class="primary" id="doc-upload-btn">⬆️ Upload & Process</button>
+    <span id="doc-upload-status" class="muted" style="margin-left:12px"></span>
+  </form>
+  <div id="agent-docs" style="margin-top:16px"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">Knowledge Base (manual entries)</div>
   <form id="knowledge-form" style="margin-bottom:16px">
     <div class="form-row">
       <div class="form-group">
