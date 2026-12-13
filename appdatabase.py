@@ -1,0 +1,148 @@
+"""SQLite connection + schema initialisation + migrations."""
+import logging
+import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
+
+from app.config import get_settings
+
+log = logging.getLogger(__name__)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '',
+    system_prompt TEXT NOT NULL,
+    languages TEXT NOT NULL DEFAULT '["Hindi","English"]',
+    rules TEXT NOT NULL DEFAULT '[]',
+    escalation TEXT NOT NULL DEFAULT '{}',
+    custom_slots TEXT NOT NULL DEFAULT '{}',
+    use_rag INTEGER NOT NULL DEFAULT 1,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id TEXT NOT NULL,
+    session_id TEXT,
+    caller_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    needs_human INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'chat',
+    slots_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS knowledge (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '',
+    embedding BLOB,
+    embedding_model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS webhook_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    status TEXT NOT NULL,
+    agent_id TEXT NOT NULL DEFAULT '',
+    record_id INTEGER,
+    session_id TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL DEFAULT '{}',
+    error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
+CREATE INDEX IF NOT EXISTS idx_records_agent ON records(agent_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_agent ON knowledge(agent_id);
+CREATE INDEX IF NOT EXISTS idx_webhook_logs_created ON webhook_logs(created_at);
+"""
+
+
+def _column_names(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    cols = _column_names(conn, "agents")
+    for col, ddl in [
+        ("rules", "ALTER TABLE agents ADD COLUMN rules TEXT NOT NULL DEFAULT '[]'"),
+        ("escalation", "ALTER TABLE agents ADD COLUMN escalation TEXT NOT NULL DEFAULT '{}'"),
+        ("custom_slots", "ALTER TABLE agents ADD COLUMN custom_slots TEXT NOT NULL DEFAULT '{}'"),
+        ("use_rag", "ALTER TABLE agents ADD COLUMN use_rag INTEGER NOT NULL DEFAULT 1"),
+    ]:
+        if col not in cols:
+            conn.execute(ddl)
+            log.info("Migrated: agents.%s added", col)
+
+    cols = _column_names(conn, "records")
+    for col, ddl in [
+        ("source", "ALTER TABLE records ADD COLUMN source TEXT NOT NULL DEFAULT 'chat'"),
+        ("slots_json", "ALTER TABLE records ADD COLUMN slots_json TEXT NOT NULL DEFAULT '{}'"),
+    ]:
+        if col not in cols:
+            conn.execute(ddl)
+            log.info("Migrated: records.%s added", col)
+
+    cols = _column_names(conn, "knowledge")
+    for col, ddl in [
+        ("embedding", "ALTER TABLE knowledge ADD COLUMN embedding BLOB"),
+        ("embedding_model", "ALTER TABLE knowledge ADD COLUMN embedding_model TEXT NOT NULL DEFAULT ''"),
+    ]:
+        if col not in cols:
+            conn.execute(ddl)
+            log.info("Migrated: knowledge.%s added", col)
+
+
+def init_db() -> None:
+    db_path = get_settings().resolved_db_path()
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.executescript(SCHEMA)
+        _migrate(conn)
+        conn.commit()
+    finally:
+        conn.close()
+    log.info("Database initialised at %s", db_path)
+
+
+@contextmanager
+def get_conn() -> Iterator[sqlite3.Connection]:
+    db_path = get_settings().resolved_db_path()
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
