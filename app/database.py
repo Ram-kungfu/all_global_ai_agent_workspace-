@@ -1,4 +1,4 @@
-"""SQLite connection + schema initialisation + migrations."""
+"""SQLite connection + schema init + migrations."""
 import logging
 import sqlite3
 from contextlib import contextmanager
@@ -56,11 +56,26 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE TABLE IF NOT EXISTS knowledge (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     agent_id TEXT NOT NULL,
+    doc_id INTEGER,
     title TEXT NOT NULL DEFAULT '',
     content TEXT NOT NULL,
     tags TEXT NOT NULL DEFAULT '',
     embedding BLOB,
     embedding_model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    file_type TEXT NOT NULL,
+    file_size INTEGER NOT NULL DEFAULT 0,
+    char_count INTEGER NOT NULL DEFAULT 0,
+    chunk_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'processing',
+    error TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
 );
@@ -80,6 +95,8 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_records_agent ON records(agent_id);
 CREATE INDEX IF NOT EXISTS idx_knowledge_agent ON knowledge(agent_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_doc ON knowledge(doc_id);
+CREATE INDEX IF NOT EXISTS idx_documents_agent ON documents(agent_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_logs_created ON webhook_logs(created_at);
 """
 
@@ -113,6 +130,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     for col, ddl in [
         ("embedding", "ALTER TABLE knowledge ADD COLUMN embedding BLOB"),
         ("embedding_model", "ALTER TABLE knowledge ADD COLUMN embedding_model TEXT NOT NULL DEFAULT ''"),
+        ("doc_id", "ALTER TABLE knowledge ADD COLUMN doc_id INTEGER"),
     ]:
         if col not in cols:
             conn.execute(ddl)
