@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Webhooks — Master Workspace{% endblock %}
+{% block page_title %}Webhook Alerts{% endblock %}
+{% block topbar_actions %}<button class="primary" onclick="loadLogs()">🔄 Refresh</button>{% endblock %}
+{% block content %}
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="stat-label">Slack</div><div class="stat-value" id="ch-slack">—</div></div>
+  <div class="stat-card"><div class="stat-label">Email</div><div class="stat-value" id="ch-email">—</div></div>
+  <div class="stat-card"><div class="stat-label">WhatsApp</div><div class="stat-value" id="ch-whatsapp">—</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">Send Test Alert</div>
+  <div style="display:flex;gap:8px">
+    <input id="test-msg" value="🧪 Test alert from Master Workspace" style="flex:1"/>
+    <button class="primary" onclick="sendTest()">Send Test</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Recent Deliveries</div>
+  <div id="logs-list"><div class="empty">Loading…</div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/webhooks.js"></script>{% endblock %}
