@@ -26,12 +26,84 @@ async function loadAgent() {
   }
 }
 
+async function loadAgentDocs() {
+  const el = document.getElementById('agent-docs');
+  try {
+    const docs = await API.get(`/documents?agent_id=${encodeURIComponent(AGENT_ID)}`);
+    if (!docs.length) {
+      el.innerHTML = '<div class="empty">No documents uploaded yet.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <table>
+        <thead><tr><th>File</th><th>Type</th><th>Chunks</th><th>Status</th><th>Time</th><th></th></tr></thead>
+        <tbody>
+          ${docs.map(d => `
+            <tr>
+              <td><b>${escapeHtml(d.filename)}</b></td>
+              <td><span class="badge blue">${escapeHtml(d.file_type.toUpperCase())}</span></td>
+              <td>${d.chunk_count}</td>
+              <td>${d.status === 'ready'
+                ? '<span class="badge green">Ready</span>'
+                : d.status === 'error'
+                  ? `<span class="badge red" title="${escapeHtml(d.error)}">Error</span>`
+                  : '<span class="badge yellow">Processing</span>'}</td>
+              <td class="muted">${fmtDate(d.created_at)}</td>
+              <td style="text-align:right"><button class="small danger" onclick="deleteDoc(${d.id})">Delete</button></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    el.innerHTML = `<div class="empty">Error: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+document.getElementById('doc-upload-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const btn = document.getElementById('doc-upload-btn');
+  const status = document.getElementById('doc-upload-status');
+
+  const fd = new FormData(form);
+  fd.append('agent_id', AGENT_ID);
+
+  btn.disabled = true;
+  status.textContent = 'Uploading & processing…';
+  try {
+    const res = await fetch('/documents', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const doc = await res.json();
+    toast(`✅ ${doc.filename}: ${doc.chunk_count} chunks`, 'success');
+    form.reset();
+    loadAgentDocs();
+  } catch (err) {
+    toast('Upload failed: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    status.textContent = '';
+  }
+});
+
+async function deleteDoc(id) {
+  if (!confirm('Delete this document and its chunks?')) return;
+  try {
+    await API.del(`/documents/${id}`);
+    toast('Deleted', 'success');
+    loadAgentDocs();
+  } catch (err) {
+    toast('Delete failed: ' + err.message, 'error');
+  }
+}
+
 async function loadKnowledge() {
   const el = document.getElementById('knowledge-list');
   try {
     const list = await API.get(`/knowledge?agent_id=${encodeURIComponent(AGENT_ID)}`);
     if (!list.length) {
-      el.innerHTML = '<div class="empty">No knowledge entries yet.</div>';
+      el.innerHTML = '<div class="empty">No manual knowledge yet.</div>';
       return;
     }
     el.innerHTML = `
@@ -100,9 +172,7 @@ document.getElementById('chat-form').addEventListener('submit', async (e) => {
     });
     chatSessionId = res.session_id;
     appendMsg(t, 'assistant', res.reply);
-    if (res.needs_human) {
-      toast('🚨 Escalation triggered — webhook sent', 'info');
-    }
+    if (res.needs_human) toast('🚨 Escalation triggered — webhook sent', 'info');
   } catch (err) {
     appendMsg(t, 'assistant', '[error] ' + err.message);
   }
@@ -130,5 +200,6 @@ async function deleteThis() {
 
 document.addEventListener('DOMContentLoaded', () => {
   loadAgent();
+  loadAgentDocs();
   loadKnowledge();
 });
