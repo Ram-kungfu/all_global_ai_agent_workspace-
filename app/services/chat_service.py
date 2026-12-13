@@ -1,9 +1,10 @@
 """
-Chat orchestration: history + RAG + LLM + slots + auto record + escalation + multi-agent.
+Chat orchestration with AUTO-MULTI-AGENT detection.
 """
 import json
 import logging
 import uuid
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
@@ -11,7 +12,7 @@ from app.config import get_settings
 from app.database import get_conn
 from app.models.chat import MessageOut
 from app.services import agent_service, knowledge_service, slot_extractor, webhook_service
-from app.services import multi_agent_service # <--- NEW IMPORT
+from app.services import multi_agent_service
 from app.services.llm_client import LLMError, chat_completion
 
 log = logging.getLogger(__name__)
@@ -86,6 +87,33 @@ def _auto_create_record(agent_id: str, session_id: str, slots: Dict[str, Any]) -
         )
         return cur.lastrowid
 
+def is_complex_question(text: str) -> bool:
+    """
+    ऑटो-डिटेक्टर: यह पहचानता है कि सवाल मुश्किल है या नहीं।
+    अगर मुश्किल है -> 4 AI बुलाएगा।
+    अगर आसान है -> 1 AI जवाब देगा।
+    """
+    text = text.lower()
+    
+    # 1. शब्दों की लंबाई (अगर 30 शब्दों से ज्यादा है, तो शायद मुश्किल सवाल है)
+    if len(text.split()) > 30:
+        return True
+        
+    # 2. खतरनाक या गंभीर विषय (Medical, Legal, Tech)
+    complex_keywords = [
+        "medical", "doctor", "legal", "law", "court", "code", "bug", "error", 
+        "surgery", "medicine", "contract", "analysis", "why", "explain in detail",
+        "दवा", "डॉक्टर", "इलाज", "कानून", "कोर्ट", "कोड", "गलती", "विस्तार", "क्यों", "समझाओ", "इलाज"
+    ]
+    if any(kw in text for kw in complex_keywords):
+        return True
+        
+    # 3. बहुत सारे सवाल एक साथ (जैसे 2 या ज्यादा '?')
+    if text.count('?') >= 2:
+        return True
+
+    return False
+
 async def handle_chat(agent_id: str, session_id: str | None, user_message: str, use_multi_agent: bool = False) -> dict:
     agent = agent_service.get_agent(agent_id)
     if not agent: raise ChatError(f"Agent '{agent_id}' not found.")
@@ -106,8 +134,13 @@ async def handle_chat(agent_id: str, session_id: str | None, user_message: str, 
 
     multi_steps = None
     
-    if use_multi_agent:
-        # Run the 3-AI debate
+    # 🚨 ऑटो-डिटेक्शन लॉजिक यहाँ है 🚨
+    # अगर यूज़र ने खुद बटन दबाया (use_multi_agent=True) 
+    # या सिस्टम को लगा कि सवाल मुश्किल है (is_complex_question=True)
+    final_use_multi = use_multi_agent or is_complex_question(user_message)
+    
+    if final_use_multi:
+        log.info(f"Triggering Multi-Agent for complex question.")
         try:
             multi_result = await multi_agent_service.run_multi_agent_debate(agent_id, user_message)
             reply = multi_result["final_answer"]
@@ -116,7 +149,8 @@ async def handle_chat(agent_id: str, session_id: str | None, user_message: str, 
             log.error("Multi-agent failed, falling back to single agent: %s", exc)
             reply = "क्षमा करें, मल्टी-एजेंट सिस्टम में तकनीकी खराबी आई।"
     else:
-        # Normal 1-AI reply
+        # सिंपल सवाल -> 1 AI
+        log.info(f"Normal single-agent reply.")
         messages = _build_messages(agent, history, user_message, rag_context)
         try:
             reply = await chat_completion(messages)
@@ -158,5 +192,5 @@ async def handle_chat(agent_id: str, session_id: str | None, user_message: str, 
         "needs_human": bool(slots.get("needs_human")),
         "record_id": record_id,
         "webhook_status": webhook_result,
-        "multi_agent_steps": multi_steps,  # <--- RETURNING STEPS
-}
+        "multi_agent_steps": multi_steps,
+    }
