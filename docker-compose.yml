@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  workspace:
+    build: .
+    image: master-workspace:1.7
+    container_name: master-workspace
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # Optional: Postgres for high concurrency (Phase 7+ future)
+    # depends_on:
+    #   - postgres
+
+  # Uncomment to switch to PostgreSQL for >10 concurrent calls
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: workspace-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: workspace
+  #     POSTGRES_PASSWORD: change-me-in-production
+  #     POSTGRES_DB: workspace
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+
+# volumes:
+#   pgdata:
