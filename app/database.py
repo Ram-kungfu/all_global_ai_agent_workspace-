@@ -102,6 +102,23 @@ CREATE TABLE IF NOT EXISTS whatsapp_sessions (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS call_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_sid TEXT NOT NULL UNIQUE,
+    session_id TEXT NOT NULL DEFAULT '',
+    agent_id TEXT NOT NULL DEFAULT '',
+    from_number TEXT NOT NULL DEFAULT '',
+    to_number TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'in_progress',
+    turn_count INTEGER NOT NULL DEFAULT 0,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    transcript TEXT NOT NULL DEFAULT '',
+    recording_url TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL DEFAULT ''
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_records_agent ON records(agent_id);
 CREATE INDEX IF NOT EXISTS idx_knowledge_agent ON knowledge(agent_id);
@@ -109,6 +126,7 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_doc ON knowledge(doc_id);
 CREATE INDEX IF NOT EXISTS idx_documents_agent ON documents(agent_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_logs_created ON webhook_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_channel ON sessions(channel);
+CREATE INDEX IF NOT EXISTS idx_call_logs_sid ON call_logs(call_sid);
 """
 
 
