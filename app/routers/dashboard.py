@@ -59,3 +59,8 @@ def page_webhooks(request: Request):
 @router.get("/dashboard/documents", response_class=HTMLResponse)
 def page_documents(request: Request):
     return templates.TemplateResponse("documents.html", _ctx(request, "documents"))
+
+
+@router.get("/dashboard/analytics", response_class=HTMLResponse)
+def page_analytics(request: Request):
+    return templates.TemplateResponse("analytics.html", _ctx(request, "analytics"))
