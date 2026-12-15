@@ -121,6 +121,15 @@ CREATE TABLE IF NOT EXISTS call_logs (
     created_at TEXT NOT NULL,
     ended_at TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS phone_numbers (
+    phone TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    client_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_phone_numbers_agent ON phone_numbers(agent_id);
 
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_records_agent ON records(agent_id);
