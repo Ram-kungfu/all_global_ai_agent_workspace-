@@ -35,13 +35,12 @@ def _first_active_agent() -> str:
             "SELECT id FROM agents WHERE active = 1 ORDER BY created_at ASC LIMIT 1"
         ).fetchone()
     return row["id"] if row else ""
-
-
+    
 @router.post("/incoming")
 async def voice_incoming(request: Request) -> Response:
     """
-    Twilio Voice webhook. Plays IVR menu if agents have digits assigned.
-    Otherwise, connects directly to the first active agent.
+    Twilio Voice webhook. Resolves the agent based on the To number
+    (Bring Your Own Number) first, then IVR digits, then default agent.
     """
     settings = get_settings()
     form = await request.form()
@@ -60,24 +59,23 @@ async def voice_incoming(request: Request) -> Response:
         )
         return Response(content=twiml, media_type="application/xml")
 
-    agents = _agents_with_ivr()
+    # 1) NEW: Try phone-number → agent mapping (Bring Your Own Number)
+    try:
+        from app.routers.phone_numbers import lookup_agent_by_phone
+        mapped_agent = lookup_agent_by_phone(to_number)
+    except Exception as exc:
+        log.warning("Phone number lookup failed: %s", exc)
+        mapped_agent = None
 
-    # No IVR agents configured → direct connect to first active
+    if mapped_agent:
+        log.info("Routing call to agent '%s' (matched To=%s)", mapped_agent, to_number)
+        return await _direct_connect(request, to_number, from_number, agent_id=mapped_agent)
+
+    # 2) Else — IVR menu (if any agents have digits)
+    agents = _agents_with_ivr()
     if not agents:
         return await _direct_connect(request, to_number, from_number)
 
-    # Build IVR menu
-    menu_lines = []
-    for a in agents:
-        menu_lines.append(f"<Say language='hi-IN'>For {a['name']}, press {a['ivr_digit']}.</Say>")
-        menu_lines.append(
-            f"<Gather numDigits='1' timeout='5' action='/voice/select?to={quote(to_number)}' method='POST'>"
-            f"</Gather>"
-        )
-        # Simple: play menu then one Gather
-        break  # We'll build a single Gather with all options below
-
-    # Build combined menu (better UX): one Say + one Gather
     parts = ["<Say language='hi-IN'>Welcome. Please choose from the following options.</Say>"]
     for a in agents:
         parts.append(
@@ -95,6 +93,11 @@ async def voice_incoming(request: Request) -> Response:
 
     twiml = "<?xml version='1.0' encoding='UTF-8'?><Response>" + "".join(parts) + "</Response>"
     return Response(content=twiml, media_type="application/xml")
+
+
+
+    # No IVR agents configured → direct connect to first active
+    
 
 
 @router.post("/select")
