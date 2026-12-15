@@ -12,8 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from app.config import get_settings
 from app.database import init_db
 from app.routers import (
-    agents, analytics, chat, dashboard, documents, knowledge, records, voice,
-    webhooks, whatsapp,
+    agents, analytics, chat, dashboard, documents, knowledge, phone_numbers,
+    records, voice, webhooks, whatsapp,
 )
 
 # Logging setup
@@ -74,6 +74,7 @@ app.include_router(analytics.router)
 app.include_router(whatsapp.router)
 app.include_router(voice.router)
 app.include_router(dashboard.router)
+app.include_router(phone_numbers.router)   # NEW
 
 
 @app.exception_handler(Exception)
