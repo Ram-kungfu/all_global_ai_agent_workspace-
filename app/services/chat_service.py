@@ -201,7 +201,6 @@ async def handle_chat(
     if final_use_multi:
         log.info("Triggering Multi-Agent for complex question.")
         try:
-            # Try multi-agent service if available; fallback to single-agent if error
             from app.services import multi_agent_service  # lazy import — safe
             multi_result = await multi_agent_service.run_multi_agent_debate(
                 agent_id,
@@ -274,4 +273,30 @@ async def handle_chat(
         "record_id": record_id,
         "webhook_status": webhook_result,
         "multi_agent_steps": multi_steps,
-             }
+    }
+
+
+def get_session_history(session_id: str) -> List[MessageOut]:
+    rows = _load_history(session_id)
+    return [
+        MessageOut(role=r["role"], content=r["content"], created_at=r["created_at"])
+        for r in rows
+    ]
+
+
+def list_sessions(agent_id: str | None = None) -> List[dict]:
+    try:
+        with get_conn() as conn:
+            if agent_id:
+                rows = conn.execute(
+                    "SELECT id, agent_id, created_at FROM sessions WHERE agent_id = ? ORDER BY created_at DESC",
+                    (agent_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, agent_id, created_at FROM sessions ORDER BY created_at DESC"
+                ).fetchall()
+            return [dict(r) for r in rows]
+    except Exception as exc:
+        log.warning("list_sessions failed: %s", exc)
+        return []
