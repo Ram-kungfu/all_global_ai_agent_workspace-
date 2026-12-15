@@ -29,6 +29,7 @@ def _row_to_agent(row: sqlite3.Row) -> AgentOut:
         active=bool(row["active"]),
         custom_llm_api_key=row["custom_llm_api_key"] or "",
         custom_elevenlabs_key=row["custom_elevenlabs_key"] or "",
+        ivr_digit=row["ivr_digit"] or "",
         created_at=datetime.fromisoformat(row["created_at"]),
     )
 
@@ -42,8 +43,9 @@ def create_agent(payload: AgentCreate) -> AgentOut:
             conn.execute(
                 "INSERT INTO agents "
                 "(id, name, purpose, system_prompt, languages, rules, escalation, "
-                "custom_slots, use_rag, active, custom_llm_api_key, custom_elevenlabs_key, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                "custom_slots, use_rag, active, custom_llm_api_key, custom_elevenlabs_key, "
+                "ivr_digit, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
                 (
                     payload.id,
                     payload.name,
@@ -56,6 +58,7 @@ def create_agent(payload: AgentCreate) -> AgentOut:
                     1 if payload.use_rag else 0,
                     payload.custom_llm_api_key.strip(),
                     payload.custom_elevenlabs_key.strip(),
+                    payload.ivr_digit.strip(),
                     now,
                 ),
             )
@@ -117,6 +120,9 @@ def update_agent(agent_id: str, payload: AgentUpdate) -> AgentOut:
     if payload.custom_elevenlabs_key is not None:
         fields.append("custom_elevenlabs_key = ?")
         values.append(payload.custom_elevenlabs_key.strip())
+    if payload.ivr_digit is not None:
+        fields.append("ivr_digit = ?")
+        values.append(payload.ivr_digit.strip())
 
     if not fields:
         return existing
