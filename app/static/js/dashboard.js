@@ -1,3 +1,4 @@
+console.log("Dashboard JS loaded successfully!");
 async function loadAll() {
   try {
     const results = await Promise.allSettled([
