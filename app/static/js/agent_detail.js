@@ -1,6 +1,46 @@
 const AGENT_ID = window.AGENT_ID;
 let chatSessionId = null;
 
+function updateActiveUI(isActive) {
+  const badge = document.getElementById('active-status-badge');
+  const btn = document.getElementById('active-toggle-btn');
+  if (!badge || !btn) return;
+
+  if (isActive) {
+    badge.className = 'badge green';
+    badge.textContent = '✅ Active';
+    btn.textContent = '⏸️ Turn OFF';
+    btn.className = 'danger';
+  } else {
+    badge.className = 'badge gray';
+    badge.textContent = '⛔ Inactive';
+    btn.textContent = '▶️ Turn ON';
+    btn.className = 'primary';
+  }
+}
+
+async function toggleActive() {
+  const btn = document.getElementById('active-toggle-btn');
+  if (!btn) return;
+
+  const currentIsActive = btn.textContent.includes('Turn OFF');
+  const newState = !currentIsActive;
+
+  const confirmMsg = newState
+    ? `Agent "${AGENT_ID}" को चालू करें?`
+    : `Agent "${AGENT_ID}" को बंद करें?\n\nग्राहक अब से कोई जवाब नहीं पाएंगे (जब तक आप इसे दोबारा चालू न करें)।`;
+
+  if (!confirm(confirmMsg)) return;
+
+  try {
+    await API.patch(`/agents/${AGENT_ID}`, { active: newState });
+    toast(newState ? '✅ Agent ON' : '⛔ Agent OFF', 'success');
+    updateActiveUI(newState);
+  } catch (err) {
+    toast('Toggle failed: ' + err.message, 'error');
+  }
+}
+
 async function loadAgent() {
   const el = document.getElementById('agent-info');
   try {
@@ -14,7 +54,7 @@ async function loadAgent() {
         <tr><th>Purpose</th><td>${escapeHtml(a.purpose || '—')}</td></tr>
         <tr><th>Languages</th><td>${escapeHtml((a.languages || []).join(', '))}</td></tr>
         <tr><th>Use RAG</th><td>${a.use_rag ? 'Yes' : 'No'}</td></tr>
-        <tr><th>Active</th><td>${a.active ? 'Yes' : 'No'}</td></tr>
+        <tr><th>Active</th><td>${a.active ? '<span class="badge green">Active</span>' : '<span class="badge gray">Inactive</span>'}</td></tr>
         <tr><th>System Prompt</th><td><pre class="code">${escapeHtml(a.system_prompt)}</pre></td></tr>
         <tr><th>Rules</th><td>${(a.rules || []).length ? '<ul>' + a.rules.map(r => `<li>${escapeHtml(r)}</li>`).join('') + '</ul>' : '—'}</td></tr>
         <tr><th>Escalation</th><td><pre class="code">${escapeHtml(JSON.stringify(a.escalation || {}, null, 2))}</pre></td></tr>
@@ -32,6 +72,9 @@ async function loadAgent() {
     // Pre-fill IVR digit
     const ivrInput = document.getElementById('ivr-digit-input');
     if (ivrInput) ivrInput.value = a.ivr_digit || '';
+
+    // Update active toggle UI
+    updateActiveUI(!!a.active);
   } catch (err) {
     el.innerHTML = `<div class="empty">Error: ${escapeHtml(err.message)}</div>`;
   }
