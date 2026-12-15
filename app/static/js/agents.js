@@ -2,7 +2,7 @@ async function loadAgents() {
   const el = document.getElementById('agents-list');
   try {
     const agents = await API.get('/agents');
-    if (!agents.length) {
+    if (!agents || !agents.length) {
       el.innerHTML = '<div class="empty">No agents yet. Click "➕ New Agent".</div>';
       return;
     }
@@ -55,6 +55,8 @@ document.getElementById('agent-form').addEventListener('submit', async (e) => {
     rules,
     escalation: kw.length ? { keywords: kw } : {},
     use_rag: fd.get('use_rag') === 'true',
+    custom_llm_api_key: (fd.get('custom_llm_api_key') || '').trim(),
+    custom_elevenlabs_key: (fd.get('custom_elevenlabs_key') || '').trim(),
   };
 
   try {
