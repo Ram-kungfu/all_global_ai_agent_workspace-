@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS agents (
     active INTEGER NOT NULL DEFAULT 1,
     custom_llm_api_key TEXT NOT NULL DEFAULT '',
     custom_elevenlabs_key TEXT NOT NULL DEFAULT '',
+    ivr_digit TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
 
@@ -145,6 +146,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
         ("use_rag", "ALTER TABLE agents ADD COLUMN use_rag INTEGER NOT NULL DEFAULT 1"),
         ("custom_llm_api_key", "ALTER TABLE agents ADD COLUMN custom_llm_api_key TEXT NOT NULL DEFAULT ''"),
         ("custom_elevenlabs_key", "ALTER TABLE agents ADD COLUMN custom_elevenlabs_key TEXT NOT NULL DEFAULT ''"),
+        ("ivr_digit", "ALTER TABLE agents ADD COLUMN ivr_digit TEXT NOT NULL DEFAULT ''"),
     ]:
         if col not in cols:
             conn.execute(ddl)
