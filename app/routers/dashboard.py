@@ -64,3 +64,10 @@ def page_documents(request: Request):
 @router.get("/dashboard/analytics", response_class=HTMLResponse)
 def page_analytics(request: Request):
     return templates.TemplateResponse("analytics.html", _ctx(request, "analytics"))
+
+
+@router.get("/dashboard/phone-numbers", response_class=HTMLResponse)
+def page_phone_numbers(request: Request):
+    return templates.TemplateResponse(
+        "phone_numbers.html", _ctx(request, "phone_numbers")
+    )
