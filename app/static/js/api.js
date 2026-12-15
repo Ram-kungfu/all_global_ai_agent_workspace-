@@ -4,12 +4,17 @@ const API = {
   base: '',
 
   async get(path) {
-    const res = await fetch(this.base + path);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || `HTTP ${res.status}`);
+    try {
+      const res = await fetch(this.base + path);
+      if (!res.ok) {
+        console.error(`API error ${res.status} on ${path}`);
+        return null; // Fail होने पर null भेजो, crash मत करो
+      }
+      return await res.json();
+    } catch (err) {
+      console.error(`Network error on ${path}:`, err);
+      return null;
     }
-    return res.json();
   },
 
   async post(path, body) {
@@ -85,4 +90,4 @@ function fmtDate(iso) {
 function truncate(s, n = 60) {
   if (!s) return '';
   return s.length > n ? s.slice(0, n) + '…' : s;
-    }
+}
