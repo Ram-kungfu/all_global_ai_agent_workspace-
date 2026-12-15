@@ -11,6 +11,7 @@ DEFAULT_SLOT_SCHEMA: Dict[str, str] = {
     "needs_human": "true if user asks for a human, is angry, or the case is urgent",
 }
 
+
 class AgentCreate(BaseModel):
     id: str = Field(..., min_length=2, max_length=64)
     name: str = Field(..., min_length=2, max_length=120)
@@ -21,6 +22,8 @@ class AgentCreate(BaseModel):
     escalation: Dict[str, Any] = Field(default_factory=dict)
     custom_slots: Dict[str, str] = Field(default_factory=dict)
     use_rag: bool = True
+    custom_llm_api_key: str = Field(default="", max_length=300)
+    custom_elevenlabs_key: str = Field(default="", max_length=300)
 
     @field_validator("id")
     @classmethod
@@ -41,15 +44,21 @@ class AgentCreate(BaseModel):
     @field_validator("custom_slots")
     @classmethod
     def validate_slots(cls, v: Dict[str, str]) -> Dict[str, str]:
-        if not v: return {}
-        if len(v) > 30: raise ValueError("Max 30 custom slots allowed.")
+        if not v:
+            return {}
+        if len(v) > 30:
+            raise ValueError("Max 30 custom slots allowed.")
         for k, desc in v.items():
             if not k or not isinstance(k, str) or not k.replace("_", "").isalnum():
                 raise ValueError(f"Invalid slot key: {k!r}")
             if not isinstance(desc, str) or len(desc) > 400:
                 raise ValueError(f"Slot '{k}' description too long")
-        v.setdefault("needs_human", "true if user asks for a human, is angry, or the case is urgent")
+        v.setdefault(
+            "needs_human",
+            "true if user asks for a human, is angry, or the case is urgent",
+        )
         return v
+
 
 class AgentUpdate(BaseModel):
     name: str | None = None
@@ -61,6 +70,9 @@ class AgentUpdate(BaseModel):
     custom_slots: Dict[str, str] | None = None
     use_rag: bool | None = None
     active: bool | None = None
+    custom_llm_api_key: str | None = Field(default=None, max_length=300)
+    custom_elevenlabs_key: str | None = Field(default=None, max_length=300)
+
 
 class AgentOut(BaseModel):
     id: str
@@ -73,4 +85,6 @@ class AgentOut(BaseModel):
     custom_slots: Dict[str, str]
     use_rag: bool
     active: bool
+    custom_llm_api_key: str
+    custom_elevenlabs_key: str
     created_at: datetime
