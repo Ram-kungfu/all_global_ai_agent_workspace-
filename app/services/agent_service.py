@@ -27,6 +27,8 @@ def _row_to_agent(row: sqlite3.Row) -> AgentOut:
         custom_slots=json.loads(row["custom_slots"] or "{}"),
         use_rag=bool(row["use_rag"]),
         active=bool(row["active"]),
+        custom_llm_api_key=row["custom_llm_api_key"] or "",
+        custom_elevenlabs_key=row["custom_elevenlabs_key"] or "",
         created_at=datetime.fromisoformat(row["created_at"]),
     )
 
@@ -40,8 +42,8 @@ def create_agent(payload: AgentCreate) -> AgentOut:
             conn.execute(
                 "INSERT INTO agents "
                 "(id, name, purpose, system_prompt, languages, rules, escalation, "
-                "custom_slots, use_rag, active, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                "custom_slots, use_rag, active, custom_llm_api_key, custom_elevenlabs_key, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
                 (
                     payload.id,
                     payload.name,
@@ -52,6 +54,8 @@ def create_agent(payload: AgentCreate) -> AgentOut:
                     json.dumps(payload.escalation, ensure_ascii=False),
                     json.dumps(payload.custom_slots, ensure_ascii=False),
                     1 if payload.use_rag else 0,
+                    payload.custom_llm_api_key.strip(),
+                    payload.custom_elevenlabs_key.strip(),
                     now,
                 ),
             )
@@ -95,7 +99,10 @@ def update_agent(agent_id: str, payload: AgentUpdate) -> AgentOut:
         values.append(json.dumps(payload.escalation, ensure_ascii=False))
     if payload.custom_slots is not None:
         cs = dict(payload.custom_slots)
-        cs.setdefault("needs_human", "true if user asks for a human, is angry, or the case is urgent")
+        cs.setdefault(
+            "needs_human",
+            "true if user asks for a human, is angry, or the case is urgent",
+        )
         fields.append("custom_slots = ?")
         values.append(json.dumps(cs, ensure_ascii=False))
     if payload.use_rag is not None:
@@ -104,6 +111,12 @@ def update_agent(agent_id: str, payload: AgentUpdate) -> AgentOut:
     if payload.active is not None:
         fields.append("active = ?")
         values.append(1 if payload.active else 0)
+    if payload.custom_llm_api_key is not None:
+        fields.append("custom_llm_api_key = ?")
+        values.append(payload.custom_llm_api_key.strip())
+    if payload.custom_elevenlabs_key is not None:
+        fields.append("custom_elevenlabs_key = ?")
+        values.append(payload.custom_elevenlabs_key.strip())
 
     if not fields:
         return existing
