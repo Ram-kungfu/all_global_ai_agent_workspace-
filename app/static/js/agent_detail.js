@@ -21,12 +21,17 @@ async function loadAgent() {
         <tr><th>Custom Slots</th><td><pre class="code">${escapeHtml(JSON.stringify(a.custom_slots || {}, null, 2))}</pre></td></tr>
         <tr><th>Custom LLM Key</th><td>${a.custom_llm_api_key ? '<span class="badge green">Set</span>' : '<span class="badge gray">Not set</span>'}</td></tr>
         <tr><th>Custom ElevenLabs Key</th><td>${a.custom_elevenlabs_key ? '<span class="badge green">Set</span>' : '<span class="badge gray">Not set</span>'}</td></tr>
+        <tr><th>IVR Digit</th><td>${a.ivr_digit ? `<span class="badge green">${escapeHtml(a.ivr_digit)}</span>` : '<span class="badge gray">Not set</span>'}</td></tr>
         <tr><th>Created</th><td class="muted">${fmtDate(a.created_at)}</td></tr>
       </table>`;
 
     // Pre-fill keys form
     document.querySelector('[name="custom_llm_api_key"]').value = a.custom_llm_api_key || '';
     document.querySelector('[name="custom_elevenlabs_key"]').value = a.custom_elevenlabs_key || '';
+
+    // Pre-fill IVR digit
+    const ivrInput = document.getElementById('ivr-digit-input');
+    if (ivrInput) ivrInput.value = a.ivr_digit || '';
   } catch (err) {
     el.innerHTML = `<div class="empty">Error: ${escapeHtml(err.message)}</div>`;
   }
@@ -47,6 +52,22 @@ document.getElementById('keys-form').addEventListener('submit', async (e) => {
     toast('Save failed: ' + err.message, 'error');
   }
 });
+
+// Save IVR digit
+async function saveIvrDigit() {
+  const val = (document.getElementById('ivr-digit-input').value || '').trim();
+  if (val && !/^[1-9]$/.test(val)) {
+    toast('IVR digit must be a single digit 1-9', 'error');
+    return;
+  }
+  try {
+    await API.patch(`/agents/${AGENT_ID}`, { ivr_digit: val });
+    toast('✅ IVR digit saved', 'success');
+    loadAgent();
+  } catch (err) {
+    toast('Save failed: ' + err.message, 'error');
+  }
+}
 
 async function loadAgentDocs() {
   const el = document.getElementById('agent-docs');
