@@ -24,6 +24,7 @@ class AgentCreate(BaseModel):
     use_rag: bool = True
     custom_llm_api_key: str = Field(default="", max_length=300)
     custom_elevenlabs_key: str = Field(default="", max_length=300)
+    ivr_digit: str = Field(default="", max_length=2, description="1-9 or empty")
 
     @field_validator("id")
     @classmethod
@@ -72,6 +73,7 @@ class AgentUpdate(BaseModel):
     active: bool | None = None
     custom_llm_api_key: str | None = Field(default=None, max_length=300)
     custom_elevenlabs_key: str | None = Field(default=None, max_length=300)
+    ivr_digit: str | None = None
 
 
 class AgentOut(BaseModel):
@@ -87,4 +89,5 @@ class AgentOut(BaseModel):
     active: bool
     custom_llm_api_key: str
     custom_elevenlabs_key: str
+    ivr_digit: str
     created_at: datetime
