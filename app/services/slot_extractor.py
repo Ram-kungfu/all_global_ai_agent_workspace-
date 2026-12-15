@@ -1,11 +1,12 @@
 """
 Structured slot extraction. Supports per-agent custom schemas.
 Never raises — returns {} on failure.
+Now supports custom API key (BYOK).
 """
 import json
 import logging
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.models.agent import DEFAULT_SLOT_SCHEMA
 from app.services.llm_client import LLMError, chat_completion
@@ -27,8 +28,10 @@ CONVERSATION:
 {conversation}
 """
 
+
 def _safe_json_parse(text: str) -> Dict[str, Any]:
-    if not text: return {}
+    if not text:
+        return {}
     text = text.strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
@@ -43,13 +46,14 @@ def _safe_json_parse(text: str) -> Dict[str, Any]:
                 return {}
     return {}
 
+
 def _coerce(schema: Dict[str, str], parsed: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     for k, desc in schema.items():
         v = parsed.get(k, "")
         desc_l = (desc or "").lower()
 
-        if k == "needs_human" or "true" in desc_l and "false" in desc_l:
+        if k == "needs_human" or ("true" in desc_l and "false" in desc_l):
             if isinstance(v, bool):
                 out[k] = v
             else:
@@ -63,6 +67,7 @@ def _coerce(schema: Dict[str, str], parsed: Dict[str, Any]) -> Dict[str, Any]:
             out[k] = str(v).strip() if v is not None else ""
     out.setdefault("needs_human", False)
     return out
+
 
 def _keyword_fallback(text: str, schema: Dict[str, str]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
@@ -91,10 +96,12 @@ def _keyword_fallback(text: str, schema: Dict[str, str]) -> Dict[str, Any]:
         out["summary"] = text.strip()[:200]
     return out
 
+
 async def extract_slots(
     history: List[Dict[str, Any]],
     latest_user_message: str,
     custom_schema: Dict[str, str] | None = None,
+    custom_api_key: Optional[str] = None,
 ) -> Dict[str, Any]:
     schema = custom_schema if custom_schema else DEFAULT_SLOT_SCHEMA
 
@@ -116,7 +123,8 @@ async def extract_slots(
             [
                 {"role": "system", "content": "You output JSON only."},
                 {"role": "user", "content": prompt},
-            ]
+            ],
+            custom_api_key=custom_api_key,
         )
     except LLMError as exc:
         log.warning("Slot extraction LLM error: %s", exc)
