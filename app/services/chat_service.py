@@ -204,7 +204,9 @@ async def handle_chat(
             # Try multi-agent service if available; fallback to single-agent if error
             from app.services import multi_agent_service  # lazy import — safe
             multi_result = await multi_agent_service.run_multi_agent_debate(
-                agent_id, user_message
+                agent_id,
+                user_message,
+                custom_api_key=custom_key or None,
             )
             reply = multi_result["final_answer"]
             multi_steps = multi_result["steps"]
@@ -272,4 +274,4 @@ async def handle_chat(
         "record_id": record_id,
         "webhook_status": webhook_result,
         "multi_agent_steps": multi_steps,
-        }
+             }
