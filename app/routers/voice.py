@@ -1,13 +1,12 @@
 """
-Voice call endpoints:
-- POST /voice/incoming       → Twilio voice webhook (returns TwiML)
-- WS   /voice/media-stream   → Media stream WebSocket
-- GET  /voice/calls          → call logs (dashboard)
-- GET  /voice/health         → readiness check
+Voice Call + IVR Routing (multi-agent call center).
+- /voice/incoming   → IVR menu ("Press 1 for Clinic, 2 for Pizza...")
+- /voice/select     → routes call to selected agent
+- /voice/media-stream → actual AI conversation
 """
 import logging
-from datetime import datetime
 from typing import Any, Dict, List
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request, WebSocket
 from fastapi.responses import JSONResponse, Response
@@ -20,11 +19,29 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/voice", tags=["voice"])
 
 
+def _agents_with_ivr() -> List[Dict[str, Any]]:
+    """Return active agents that have IVR digit assigned."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, name, ivr_digit FROM agents "
+            "WHERE active = 1 AND ivr_digit != '' ORDER BY ivr_digit"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _first_active_agent() -> str:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id FROM agents WHERE active = 1 ORDER BY created_at ASC LIMIT 1"
+        ).fetchone()
+    return row["id"] if row else ""
+
+
 @router.post("/incoming")
 async def voice_incoming(request: Request) -> Response:
     """
-    Twilio Voice webhook. Returns TwiML that connects to our media stream.
-    Twilio will hit POST /voice/incoming when a call arrives.
+    Twilio Voice webhook. Plays IVR menu if agents have digits assigned.
+    Otherwise, connects directly to the first active agent.
     """
     settings = get_settings()
     form = await request.form()
@@ -35,7 +52,6 @@ async def voice_incoming(request: Request) -> Response:
     log.info("Incoming voice call: sid=%s from=%s to=%s", call_sid, from_number, to_number)
 
     if not settings.voice_ready():
-        # Twilio expects TwiML — say a polite message and hang up
         twiml = (
             "<?xml version='1.0' encoding='UTF-8'?>"
             "<Response><Say language='hi-IN'>"
@@ -44,18 +60,86 @@ async def voice_incoming(request: Request) -> Response:
         )
         return Response(content=twiml, media_type="application/xml")
 
-    # Build public WebSocket URL for media stream
+    agents = _agents_with_ivr()
+
+    # No IVR agents configured → direct connect to first active
+    if not agents:
+        return await _direct_connect(request, to_number, from_number)
+
+    # Build IVR menu
+    menu_lines = []
+    for a in agents:
+        menu_lines.append(f"<Say language='hi-IN'>For {a['name']}, press {a['ivr_digit']}.</Say>")
+        menu_lines.append(
+            f"<Gather numDigits='1' timeout='5' action='/voice/select?to={quote(to_number)}' method='POST'>"
+            f"</Gather>"
+        )
+        # Simple: play menu then one Gather
+        break  # We'll build a single Gather with all options below
+
+    # Build combined menu (better UX): one Say + one Gather
+    parts = ["<Say language='hi-IN'>Welcome. Please choose from the following options.</Say>"]
+    for a in agents:
+        parts.append(
+            f"<Say language='hi-IN'>For {a['name']}, press {a['ivr_digit']}.</Say>"
+        )
+    parts.append(
+        f"<Gather numDigits='1' timeout='8' "
+        f"action='/voice/select?to={quote(to_number)}' method='POST'>"
+        f"<Say language='hi-IN'>Please press a number now.</Say>"
+        f"</Gather>"
+    )
+    parts.append(
+        "<Say language='hi-IN'>No input received. Goodbye.</Say><Hangup/>"
+    )
+
+    twiml = "<?xml version='1.0' encoding='UTF-8'?><Response>" + "".join(parts) + "</Response>"
+    return Response(content=twiml, media_type="application/xml")
+
+
+@router.post("/select")
+async def voice_select(request: Request, to: str = Query(default="")) -> Response:
+    """
+    Called after Gather — reads Digits and routes to matching agent.
+    """
+    form = await request.form()
+    digit = str(form.get("Digits", "")).strip()
+
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, name FROM agents WHERE active = 1 AND ivr_digit = ? LIMIT 1",
+            (digit,),
+        ).fetchone()
+
+    if not row:
+        twiml = (
+            "<?xml version='1.0' encoding='UTF-8'?>"
+            "<Response><Say language='hi-IN'>Invalid option. Goodbye.</Say><Hangup/></Response>"
+        )
+        return Response(content=twiml, media_type="application/xml")
+
+    return await _direct_connect(request, to, "", agent_id=row["id"])
+
+
+async def _direct_connect(
+    request: Request,
+    to_number: str,
+    from_number: str = "",
+    agent_id: str = "",
+) -> Response:
+    """Connect the call to a specific agent via media stream."""
+    settings = get_settings()
+    if not agent_id:
+        agent_id = settings.voice_default_agent_id or _first_active_agent()
+
     scheme = "wss" if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https" else "ws"
     host = request.headers.get("x-forwarded-host") or request.headers.get("host")
     stream_url = f"{scheme}://{host}/voice/media-stream"
 
-    # Pick agent at Twilio-time so voice_stream_handler can pass it via custom params
-    agent_id = settings.voice_default_agent_id or _first_active_agent_id() or ""
-
     twiml = (
         "<?xml version='1.0' encoding='UTF-8'?>"
         "<Response>"
-        "<Say language='hi-IN'>कृपया प्रतीक्षा करें।</Say>"
+        "<Say language='hi-IN'>Please wait while we connect you.</Say>"
         "<Connect>"
         f"<Stream url='{stream_url}'>"
         f"<Parameter name='agent_id' value='{agent_id}'/>"
@@ -96,6 +180,12 @@ def get_call(call_sid: str) -> Dict[str, Any]:
     return dict(row)
 
 
+@router.get("/ivr-map")
+def ivr_map() -> List[Dict[str, Any]]:
+    """Debug: show which agent maps to which IVR digit."""
+    return _agents_with_ivr()
+
+
 @router.get("/health")
 def voice_health() -> Dict[str, Any]:
     s = get_settings()
@@ -107,12 +197,5 @@ def voice_health() -> Dict[str, Any]:
         "whisper_model": s.whisper_model,
         "human_transfer": bool(s.voice_human_transfer_number),
         "default_agent_id": s.voice_default_agent_id or "(first active)",
-    }
-
-
-def _first_active_agent_id() -> str:
-    with get_conn() as conn:
-        row = conn.execute(
-            "SELECT id FROM agents WHERE active = 1 ORDER BY created_at ASC LIMIT 1"
-        ).fetchone()
-        return row["id"] if row else ""
+        "ivr_agents": len(_agents_with_ivr()),
+}
