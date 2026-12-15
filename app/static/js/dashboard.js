@@ -1,4 +1,5 @@
 console.log("Dashboard JS loaded successfully!");
+
 async function loadAll() {
   try {
     const results = await Promise.allSettled([
@@ -9,11 +10,11 @@ async function loadAll() {
       API.get('/whatsapp/status'),
     ]);
 
-    const agents = results[0].status === 'fulfilled' ? results[0].value : [];
-    const records = results[1].status === 'fulfilled' ? results[1].value : [];
-    const sessions = results[2].status === 'fulfilled' ? results[2].value : [];
-    const webhookStatus = results[3].status === 'fulfilled' ? results[3].value : {};
-    const waStatus = results[4].status === 'fulfilled' ? results[4].value : {};
+    const agents = (results[0].status === 'fulfilled' && results[0].value) ? results[0].value : [];
+    const records = (results[1].status === 'fulfilled' && results[1].value) ? results[1].value : [];
+    const sessions = (results[2].status === 'fulfilled' && results[2].value) ? results[2].value : [];
+    const webhookStatus = (results[3].status === 'fulfilled' && results[3].value) ? results[3].value : {};
+    const waStatus = (results[4].status === 'fulfilled' && results[4].value) ? results[4].value : {};
 
     document.getElementById('stat-agents').textContent = agents.length;
     document.getElementById('stat-records').textContent = records.length;
