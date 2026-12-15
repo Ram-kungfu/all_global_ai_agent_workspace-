@@ -8,6 +8,23 @@
 {% block content %}
 
 <div class="card">
+  <div class="card-title">⚡ Quick Actions</div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div>
+      <label style="font-size:13px;font-weight:500;margin-bottom:6px">Agent Status</label>
+      <div id="active-toggle-wrap" style="display:flex;align-items:center;gap:10px">
+        <span id="active-status-badge" class="badge gray">—</span>
+        <button id="active-toggle-btn" onclick="toggleActive()">⏳ Loading…</button>
+      </div>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:12px">
+    ⚡ <b>ON:</b> एजेंट काम कर रहा है (चैट, WhatsApp, कॉल — सब चालू).<br>
+    ⚡ <b>OFF:</b> एजेंट बंद है। ग्राहक जवाब नहीं पाएंगे (जैसे पेमेंट न आने पर)। डेटा सुरक्षित रहेगा।
+  </p>
+</div>
+
+<div class="card">
   <div class="card-title">Agent Config</div>
   <div id="agent-info"><div class="empty">Loading…</div></div>
 </div>
