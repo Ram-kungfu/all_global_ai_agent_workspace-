@@ -30,6 +30,19 @@
 </div>
 
 <div class="card">
+  <div class="card-title">☎️ IVR Routing (Call Center)</div>
+  <p class="muted" style="margin-bottom:12px">
+    अगर आप कई एजेंट्स एक ही कॉल नंबर पर चलाना चाहते हैं, तो हर एजेंट को एक नंबर (1-9) दें।
+    ग्राहक जब उस नंबर को दबाएगा, कॉल उसी एजेंट से जुड़ जाएगी।
+  </p>
+  <div class="form-group" style="max-width:200px">
+    <label>IVR Digit (1-9, या खाली)</label>
+    <input id="ivr-digit-input" maxlength="2" placeholder="e.g. 1"/>
+  </div>
+  <button class="primary" onclick="saveIvrDigit()">💾 Save IVR Digit</button>
+</div>
+
+<div class="card">
   <div class="card-title">📄 Upload Documents (PDF / DOCX / TXT)</div>
   <form id="doc-upload-form">
     <div class="form-group">
