@@ -19,18 +19,40 @@ async function loadAgent() {
         <tr><th>Rules</th><td>${(a.rules || []).length ? '<ul>' + a.rules.map(r => `<li>${escapeHtml(r)}</li>`).join('') + '</ul>' : '—'}</td></tr>
         <tr><th>Escalation</th><td><pre class="code">${escapeHtml(JSON.stringify(a.escalation || {}, null, 2))}</pre></td></tr>
         <tr><th>Custom Slots</th><td><pre class="code">${escapeHtml(JSON.stringify(a.custom_slots || {}, null, 2))}</pre></td></tr>
+        <tr><th>Custom LLM Key</th><td>${a.custom_llm_api_key ? '<span class="badge green">Set</span>' : '<span class="badge gray">Not set</span>'}</td></tr>
+        <tr><th>Custom ElevenLabs Key</th><td>${a.custom_elevenlabs_key ? '<span class="badge green">Set</span>' : '<span class="badge gray">Not set</span>'}</td></tr>
         <tr><th>Created</th><td class="muted">${fmtDate(a.created_at)}</td></tr>
       </table>`;
+
+    // Pre-fill keys form
+    document.querySelector('[name="custom_llm_api_key"]').value = a.custom_llm_api_key || '';
+    document.querySelector('[name="custom_elevenlabs_key"]').value = a.custom_elevenlabs_key || '';
   } catch (err) {
     el.innerHTML = `<div class="empty">Error: ${escapeHtml(err.message)}</div>`;
   }
 }
 
+// Save custom keys
+document.getElementById('keys-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await API.patch(`/agents/${AGENT_ID}`, {
+      custom_llm_api_key: (fd.get('custom_llm_api_key') || '').trim(),
+      custom_elevenlabs_key: (fd.get('custom_elevenlabs_key') || '').trim(),
+    });
+    toast('✅ Keys saved', 'success');
+    loadAgent();
+  } catch (err) {
+    toast('Save failed: ' + err.message, 'error');
+  }
+});
+
 async function loadAgentDocs() {
   const el = document.getElementById('agent-docs');
   try {
     const docs = await API.get(`/documents?agent_id=${encodeURIComponent(AGENT_ID)}`);
-    if (!docs.length) {
+    if (!docs || !docs.length) {
       el.innerHTML = '<div class="empty">No documents uploaded yet.</div>';
       return;
     }
@@ -102,7 +124,7 @@ async function loadKnowledge() {
   const el = document.getElementById('knowledge-list');
   try {
     const list = await API.get(`/knowledge?agent_id=${encodeURIComponent(AGENT_ID)}`);
-    if (!list.length) {
+    if (!list || !list.length) {
       el.innerHTML = '<div class="empty">No manual knowledge yet.</div>';
       return;
     }
